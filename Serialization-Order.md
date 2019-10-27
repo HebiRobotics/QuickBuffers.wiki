@@ -61,7 +61,7 @@ Space losses: 3 bytes internal + 4 bytes external = 7 bytes total
 
 Additionally, the JVM is allowed to re-order the location of fields in memory, which can make this quite unpredictable. While the typical assumption is that the memory layout matches the declaration order, i.e., `field [1,2,3,4,5]`, on JDK8 it would actually be changed to `field [4,5,1,2,3]`. We recommend reading [Know Thy Java Object Memory Layout](http://psy-lob-saw.blogspot.com/2013/05/know-thy-java-object-memory-layout.html) for more information on this topic.
 
-Since the Protobuf specification does not specify a particular field order, `RoboBuffers` instead declares and serializes fields sorted by their type as well as the ascending number. This results in a predictable memory layout and a sequential access pattern during serialization.
+Since the [Protobuf specification](https://developers.google.com/protocol-buffers/docs/encoding#order) does not specify a particular field order, `RoboBuffers` instead declares and serializes fields sorted by their type as well as the ascending number. This results in a predictable memory layout and a sequential access pattern during serialization.
 
 ```java
 // Generated RoboBuffers Message (simplified)

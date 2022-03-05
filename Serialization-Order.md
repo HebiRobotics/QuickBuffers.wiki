@@ -11,7 +11,7 @@ message ExampleMessage {
 }
 ```
 
-The generated code would look roughly as follows.
+The relevant parts in the generated Java class look like the following snippet. At first glance it looks like it would traverse the fields in a serial pattern, but it is actually accessing them in a semi-random memory access pattern that can significantly degrade performance.
 
 ```Java
 // Generated Protobuf-Java Message (simplified)
@@ -35,13 +35,8 @@ class ExampleMessage extends GeneratedMessageV3 {
 }
 ```
 
-Although this looks like serial access, it does not account for the fact that JVMs are allowed to re-order the location of fields in memory. While the typical assumption is that the memory layout matches the declaration order, i.e., `field [1,2,3,4,5]`, on JDK8 it would actually be changed to `field [4,5,1,2,3]`. The result is a semi-random memory access pattern that can significantly degrade performance.
-
-We recommend reading [Know Thy Java Object Memory Layout](http://psy-lob-saw.blogspot.com/2013/05/know-thy-java-object-memory-layout.html) for more information on this topic. The actual layout is below:
-
-<details>
-  <summary>Protobuf-Java object internals</summary>
-  
+The reason is that JVMs are allowed to re-order the location of fields in memory. While the typical assumption is that the memory layout matches the declaration order, i.e., `field [1,2,3,4,5]`, on JDK8 it would actually be changed to `field [4,5,1,2,3]`. [Know Thy Java Object Memory Layout](http://psy-lob-saw.blogspot.com/2013/05/know-thy-java-object-memory-layout.html) has for more information on this topic. On JDK8 the internal runtime memory layout looks like:
+ 
 ```text
 UnittestFieldOrder$ExampleMessage object internals:
  OFFSET  SIZE             TYPE DESCRIPTION                               VALUE
@@ -61,7 +56,6 @@ UnittestFieldOrder$ExampleMessage object internals:
 Instance size: 64 bytes
 Space losses: 3 bytes internal + 4 bytes external = 7 bytes total
 ```
-</details>
 
 The [Protobuf specification](https://developers.google.com/protocol-buffers/docs/encoding#order) does not specify a particular field order, so `QuickBuffers` instead declares and serializes fields sorted by their type as well as the ascending number. This results in a predictable memory layout and a sequential access pattern during serialization.
 
@@ -92,9 +86,8 @@ class ExampleMessage extends ProtoMessage {
 }
 ```
 
-<details>
-  <summary>QuickBuffers object internals</summary>
-  
+The resulting object layout looks as follows:
+
 ```text
 us.hebi.robobuf.robo.UnittestFieldOrder$ExampleMessage object internals:
 OFFSET  SIZE                      TYPE DESCRIPTION                               VALUE
@@ -111,5 +104,3 @@ OFFSET  SIZE                      TYPE DESCRIPTION                              
 Instance size: 56 bytes
 Space losses: 0 bytes internal + 4 bytes external = 4 bytes total
 ```
-</details>
-

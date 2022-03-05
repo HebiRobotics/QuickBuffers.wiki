@@ -11,7 +11,7 @@ message ExampleMessage {
 }
 ```
 
-The generated code would look roughly as follows. Unfortunately, this can result in semi-random memory access patterns that can significantly degrade performance.
+The generated code would look roughly as follows.
 
 ```Java
 // Generated Protobuf-Java Message (simplified)
@@ -34,6 +34,10 @@ class ExampleMessage extends GeneratedMessageV3 {
     
 }
 ```
+
+Although this looks like serial access, it does not account for the fact that JVMs are allowed to re-order the location of fields in memory. While the typical assumption is that the memory layout matches the declaration order, i.e., `field [1,2,3,4,5]`, on JDK8 it would actually be changed to `field [4,5,1,2,3]`. The result is a semi-random memory access pattern that can significantly degrade performance.
+
+We recommend reading [Know Thy Java Object Memory Layout](http://psy-lob-saw.blogspot.com/2013/05/know-thy-java-object-memory-layout.html) for more information on this topic. The actual layout is below:
 
 <details>
   <summary>Protobuf-Java object internals</summary>
@@ -59,9 +63,7 @@ Space losses: 3 bytes internal + 4 bytes external = 7 bytes total
 ```
 </details>
 
-Additionally, the JVM is allowed to re-order the location of fields in memory, which can make this quite unpredictable. While the typical assumption is that the memory layout matches the declaration order, i.e., `field [1,2,3,4,5]`, on JDK8 it would actually be changed to `field [4,5,1,2,3]`. We recommend reading [Know Thy Java Object Memory Layout](http://psy-lob-saw.blogspot.com/2013/05/know-thy-java-object-memory-layout.html) for more information on this topic.
-
-Since the [Protobuf specification](https://developers.google.com/protocol-buffers/docs/encoding#order) does not specify a particular field order, `RoboBuffers` instead declares and serializes fields sorted by their type as well as the ascending number. This results in a predictable memory layout and a sequential access pattern during serialization.
+The [Protobuf specification](https://developers.google.com/protocol-buffers/docs/encoding#order) does not specify a particular field order, so `QuickBuffers` instead declares and serializes fields sorted by their type as well as the ascending number. This results in a predictable memory layout and a sequential access pattern during serialization.
 
 ```java
 // Generated RoboBuffers Message (simplified)
@@ -91,7 +93,7 @@ class ExampleMessage extends ProtoMessage {
 ```
 
 <details>
-  <summary>RoboBuffers object internals</summary>
+  <summary>QuickBuffers object internals</summary>
   
 ```text
 us.hebi.robobuf.robo.UnittestFieldOrder$ExampleMessage object internals:
@@ -111,4 +113,3 @@ Space losses: 0 bytes internal + 4 bytes external = 4 bytes total
 ```
 </details>
 
-As far as we know the main benefit for serializing by number is that new fields get added in a predictable location, but the same is still true when sorting by type first.
